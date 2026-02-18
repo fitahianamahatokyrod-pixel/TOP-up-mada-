@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>TOP UP MADA | Store E-Sport Professionnel</title>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+
+    <style>
+        :root[data-theme="dark"] {
+            --bg: #070b14; --card: #111827; --text: #ffffff; --text-muted: #94a3b8;
+            --border: rgba(255,255,255,0.08); --glass: rgba(255,255,255,0.04);
+            --input-bg: #111827; --overlay-bg: rgba(7, 11, 20, 0.7);
+            --offer-card-bg: rgba(26, 29, 38, 0.8); --offer-btn-bg: #ffffff; --offer-btn-text: #000000;
+        }
+        :root[data-theme="light"] {
+            --bg: #ffffff; --card: #f8fafc; --text: #0f172a; --text-muted: #64748b;
+            --border: rgba(0,0,0,0.08); --glass: rgba(0,0,0,0.03);
+            --input-bg: #f1f5f9; --overlay-bg: rgba(255, 255, 255, 0.8);
+            --offer-card-bg: rgba(255, 255, 255, 0.9); --offer-btn-bg: #0f172a; --offer-btn-text: #ffffff;
+        }
+        :root { --accent: #00f5ff; --accent-2: #7c3aed; --danger: #ff3b5c; --success: #00ff99; --orange: #ff7900; }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background: var(--bg); background-image: url('plan.jpg'); background-size: cover; background-position: center; background-attachment: fixed; color: var(--text); min-height: 100vh; overflow-x: hidden; transition: 0.3s; }
+        body::before { content: ""; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: var(--overlay-bg); z-index: -1; }
+
+        header { position: sticky; top: 0; z-index: 1000; background: var(--bg); backdrop-filter: blur(20px); border-bottom: 1px solid var(--border); padding: 0.8rem 5%; display: flex; justify-content: space-between; align-items: center; }
+        
+        .window { position: relative; width: 100%; min-height: 100vh; padding: 20px 5% 40px; display: none; opacity: 0; transform: translateY(20px); transition: 0.4s ease; }
+        .win-active { display: block; opacity: 1; transform: translateY(0); }
+
+        .game-grid { display: grid; gap: 15px; grid-template-columns: repeat(2, 1fr); max-width: 1200px; margin: 0 auto; }
+        @media (min-width: 768px) { .game-grid { grid-template-columns: repeat(4, 1fr); } }
+
+        @keyframes pulse-cart { 0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(0, 245, 255, 0.7); } 70% { transform: scale(1.1); box-shadow: 0 0 0 15px rgba(0, 245, 255, 0); } 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(0, 245, 255, 0); } }
+        @keyframes pulse-notif { 0% { opacity: 1; } 50% { opacity: 0.3; } 100% { opacity: 1; } }
+
+        .game-card { border-radius: 20px; overflow: hidden; background: var(--card); border: 1px solid var(--border); cursor: pointer; position: relative; transition: 0.3s; }
+        .img-large { width: 100%; height: 140px; object-fit: cover; filter: brightness(0.8); }
+        .game-info { position: absolute; bottom: 0; padding: 12px; width: 100%; background: linear-gradient(transparent, rgba(0,0,0,0.8)); }
+        .game-info h3 { color: #ffffff; font-size: 0.9rem; text-align: center; font-weight: 800; }
+
+        .cat-scroll { display: flex; gap: 10px; overflow-x: auto; padding: 5px 0 20px; scrollbar-width: none; }
+        .cat-btn { background: var(--glass); border: 1px solid var(--border); color: var(--text-muted); padding: 10px 22px; border-radius: 50px; white-space: nowrap; font-size: 0.75rem; font-weight: 800; cursor: pointer; transition: 0.3s; text-transform: uppercase; }
+        .cat-btn.active { background: var(--accent); color: #000; border-color: var(--accent); }
+
+        /* --- NOUVEAU DESIGN DES OFFRES --- */
+        .offer-box { 
+            background: #1a1d26; 
+            border: 1px solid var(--border); 
+            border-radius: 20px; 
+            overflow: hidden; 
+            display: flex; 
+            flex-direction: column; 
+            transition: 0.3s; 
+        }
+        .offer-img { 
+            width: 100%; 
+            height: 110px; 
+            object-fit: cover; 
+            filter: brightness(0.9);
+            border-bottom: 1px solid var(--border);
+        }
+        .offer-body { 
+            padding: 12px; 
+            text-align: center; 
+        }
+        .offer-name { 
+            font-size: 0.85rem; 
+            color: #cbd5e1; 
+            margin-bottom: 5px; 
+            font-weight: 600; 
+            min-height: 34px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .offer-price { 
+            font-size: 1.1rem; 
+            color: #00f5ff; 
+            font-weight: 800; 
+            margin-bottom: 12px; 
+        }
+        .offer-controls { 
+            display: grid; 
+            grid-template-columns: 1fr 1.5fr; 
+            gap: 8px; 
+            padding: 0 10px 15px; 
+        }
+        .qty-box { 
+            background: #242933; 
+            border-radius: 8px; 
+            display: flex; 
+            align-items: center; 
+            justify-content: space-around; 
+            color: white; 
+            font-weight: 800; 
+            font-size: 0.8rem; 
+            border: 1px solid rgba(255,255,255,0.05);
+        }
+        .btn-add-offer { 
+            background: #3f4451; 
+            color: white; 
+            border: none; 
+            padding: 10px; 
+            border-radius: 8px; 
+            font-weight: 800; 
+            text-transform: uppercase; 
+            font-size: 0.65rem; 
+            cursor: pointer; 
+        }
+        /* --- FIN DU NOUVEAU DESIGN --- */
+
+        .btn-main { width: 100%; padding: 18px; border-radius: 18px; border: none; font-weight: 800; text-transform: uppercase; cursor: pointer; background: linear-gradient(90deg, var(--accent), var(--accent-2)); color: white; transition: 0.3s; box-shadow: 0 4px 15px rgba(0, 245, 255, 0.3); }
+        input { width: 100%; padding: 16px; border-radius: 14px; border: 1px solid var(--border); background: var(--input-bg); color: var(--text); margin-bottom: 12px; outline: none; font-family: inherit; font-size: 1rem; }
+        
+        #floating-cart { position: fixed; bottom: 30px; right: 20px; width: 65px; height: 65px; border-radius: 50%; background: var(--accent); display: none; align-items: center; justify-content: center; z-index: 2000; box-shadow: 0 10px 25px rgba(0, 245, 255, 0.4); border: 4px solid var(--bg); cursor: pointer; }
+        .cart-count { position: absolute; top: -5px; right: -5px; background: var(--danger); color: white; width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 0.75rem; font-weight: 800; border: 2px solid var(--bg); }
+        
+        #toast { position: fixed; top: 25px; left: 50%; transform: translateX(-50%) translateY(-40px); padding: 14px 28px; border-radius: 50px; z-index: 10000; background: #1a1a1a; color: #fff; border: 1px solid var(--accent); font-weight: 600; opacity: 0; transition: 0.4s; pointer-events: none; }
+        #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+        .status-badge { padding: 5px 12px; border-radius: 8px; font-size: 0.7rem; font-weight: 800; float: right; }
+        .st-en-cours { background: rgba(255, 121, 0, 0.15); color: var(--orange); }
+        .st-termine { background: rgba(0, 255, 153, 0.15); color: var(--success); }
+        .st-rejete { background: rgba(255, 59, 92, 0.15); color: var(--danger); }
+        
+        .info-section { margin-top: 50px; padding: 0 5%; }
+        .info-card { background: var(--card); border: 1px solid var(--border); border-radius: 24px; padding: 25px; margin-bottom: 20px; }
+        .info-card h3 { color: var(--accent); font-size: 1.1rem; margin-bottom: 15px; font-weight: 800; display: flex; align-items: center; gap: 10px; }
+        .info-card p, .info-card li { font-size: 0.85rem; color: var(--text-muted); line-height: 1.6; margin-bottom: 8px; list-style: none; }
+        .info-card b { color: var(--text); }
+        .info-card .step { background: var(--accent); color: #000; width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; font-size: 0.7rem; font-weight: 800; margin-right: 8px; }
+    </style>
+</head>
+<body>
+
+<div id="toast">Chargement...</div>
+
+<header>
+    <div style="display:flex; align-items:center; gap:12px; cursor:pointer;" onclick="resetToHome()">
+        <img src="logo.png" style="width:42px; height:42px; border-radius:50%; object-fit: cover; border: 2px solid var(--accent);">
+        <h1 style="font-size: 1.2rem; font-weight: 800; color: var(--text);">TOPUP<span style="color:var(--accent)">MADA</span></h1>
+    </div>
+    <div style="display:flex; gap:18px; align-items:center;">
+        <span onclick="toggleTheme()" id="theme-icon" style="cursor:pointer; font-size:1.3rem;">🌙</span>
+        <div style="position:relative; cursor:pointer;" onclick="showHistory()">
+            <span style="font-size: 1.4rem;">🕒</span>
+            <div id="notif-dot" style="position: absolute; top: -2px; right: -2px; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--bg); display: none; background: var(--orange); animation: pulse-notif 1.5s infinite;"></div>
+        </div>
+    </div>
+</header>
+
+<div id="win-home" class="window win-active">
+    <div style="margin-bottom: 20px;">
+        <input type="text" id="gameSearch" placeholder="Rechercher un jeu..." oninput="filterGames()" style="margin-bottom: 8px;">
+        <div id="admin-status" style="text-align: center; font-size: 0.65rem; font-weight: 800; letter-spacing: 0.5px; opacity: 0.8;"></div>
+    </div>
+    <div style="text-align:center; padding-bottom: 30px;">
+        <h2 style="font-size: 1.5rem; font-weight: 800; color: var(--accent);">BOUTIQUE GAMING</h2>
+        <p style="color: var(--text-muted); font-size: 0.85rem; font-weight: 600;">⚡ Livraison Directe à Madagascar</p>
+    </div>
+    <div id="game-list" class="game-grid"></div>
+    <div id="more-games-container" style="text-align: center; margin-top: 30px; display: none;">
+        <button id="btn-more" class="btn-main" style="max-width: 250px; background: var(--glass); color: var(--text); border: 1px solid var(--border);" onclick="toggleGames()">VOIR TOUS LES JEUX</button>
+    </div>
+</div>
+
+<div id="win-shop" class="window">
+    <button onclick="resetToHome()" style="background:var(--glass); padding: 10px 20px; border-radius: 12px; border:1px solid var(--border); color:var(--text); margin-bottom:20px; font-weight:800; font-size:0.7rem;">← RETOUR ACCUEIL</button>
+    <h2 id="shop-title" style="font-size: 2.2rem; font-weight: 800; margin-bottom: 10px;"></h2>
+    <div id="cat-nav" class="cat-scroll"></div>
+    <div id="shop-list"></div>
+</div>
+
+<div id="win-cart" class="window">
+    <h2 style="font-size: 1.8rem; font-weight: 800; margin-bottom: 25px;">VOTRE PANIER</h2>
+    <div id="cart-items"></div>
+    <div style="background:var(--card); padding:30px; border-radius:24px; text-align:center; margin:30px 0; border:1px solid var(--border);">
+        <p style="color:var(--text-muted); font-size:0.85rem; margin-bottom:5px;">Total de la commande</p>
+        <h1 id="cart-total" style="color:var(--accent); font-size:3rem; font-weight: 800;">0 Ar</h1>
+    </div>
+    <button class="btn-main" onclick="navigate('win-pay')">CONTINUER LE PAIEMENT</button>
+</div>
+
+<div id="win-pay" class="window">
+    <h2 style="font-size: 1.8rem; font-weight: 800; margin-bottom: 25px;">INFOS DE LIVRAISON</h2>
+    <div id="id-fields-area"></div>
+    <label style="color:var(--accent-2); font-size:0.7rem; font-weight:800; margin-left: 5px; margin-bottom: 5px; display: block;">PSEUDO EN JEU</label>
+    <input type="text" id="pUser" placeholder="Ex: Sniper_MG">
+    <label style="color:var(--accent-2); font-size:0.7rem; font-weight:800; margin-left: 5px; margin-bottom: 5px; display: block;">NUMÉRO DE TÉLÉPHONE</label>
+    <input type="tel" id="pPhone" placeholder="03X XX XXX XX">
+    <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-top:20px;">
+        <button class="btn-main" style="background:var(--orange); font-size: 0.7rem;" onclick="checkAndPay('Orange')">ORANGE</button>
+        <button class="btn-main" style="background:var(--success); color:#000; font-size: 0.7rem;" onclick="checkAndPay('Mvola')">MVOLA</button>
+        <button class="btn-main" style="background:var(--danger); font-size: 0.7rem;" onclick="checkAndPay('Airtel')">AIRTEL</button>
+    </div>
+</div>
+
+<div id="win-confirm" class="window">
+    <h2 style="font-size: 1.8rem; font-weight: 800; color: var(--text); margin-bottom: 15px;">PAIEMENT</h2>
+    <div id="guide-content" style="background: var(--glass); border-left: 4px solid var(--accent); padding: 15px; border-radius: 12px; margin-bottom: 15px; font-size: 0.9rem; color:var(--text);"></div>
+    <div style="background:var(--card); padding:25px; border-radius:24px; border:1px solid var(--border); text-align:center; margin-bottom:25px;">
+        <p style="font-size:0.8rem; color:var(--text-muted);">Transfert Mobile Money vers :</p>
+        <div id="pay-num" style="font-size:2rem; font-weight:800; color:var(--accent); margin:10px 0;"></div>
+        <p style="font-weight: 800; color: var(--text);">HAINGO MICHEL</p>
+    </div>
+    <button class="btn-main" id="ussd-btn" style="background:#fff; color:#000; border:1px solid #ddd; margin-bottom:25px; box-shadow:none;">⚡ LANCER L'APPEL USSD</button>
+    <label style="color: var(--orange); font-weight:800; font-size:0.75rem;">RÉFÉRENCE SMS DU TRANSFERT</label>
+    <input type="text" id="pay-ref" placeholder="Ex: 1234567890">
+    <div id="sending-zone" style="display:none; text-align:center;">
+        <p style="font-weight: 800; color: var(--accent);">Validation...</p>
+    </div>
+    <button class="btn-main" id="btn-final-send" onclick="sendOrder()">VALIDER MON ACHAT</button>
+</div>
+
+<div id="win-success" class="window">
+    <div style="text-align:center; padding-top:60px;">
+        <div style="width:100px; height:100px; background:var(--success); color:#000; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:3rem; margin:0 auto 30px;">✓</div>
+        <h2 style="font-size: 2rem; font-weight: 800; color: var(--text);">BIEN REÇU !</h2>
+        <div id="order-ref-display" style="background: var(--glass); padding: 15px; border-radius: 12px; font-family: monospace; color: var(--accent); font-weight: 800; margin: 30px 0; font-size:1.2rem;"></div>
+        <button class="btn-main" onclick="showHistory()">VOIR MES COMMANDES</button>
+    </div>
+</div>
+
+<div id="win-history" class="window">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px;">
+        <h2 style="font-size: 1.8rem; font-weight: 800; color: var(--text);">MON HISTORIQUE</h2>
+        <span onclick="clearHistory()" style="color: var(--danger); font-size: 0.7rem; font-weight: 800; cursor: pointer; padding: 8px 12px; background: rgba(255, 59, 92, 0.1); border-radius: 10px;">EFFACER</span>
+    </div>
+    <div id="hist-content"></div>
+    <button class="btn-main" style="margin-top:30px; background:var(--glass); color: var(--text); border: 1px solid var(--border); box-shadow:none;" onclick="resetToHome()">RETOUR STORE</button>
+</div>
+
+<div class="info-section">
+    <div class="info-card">
+        <h3>⚡ Instructions de Recharge</h3>
+        <ul>
+            <li><span class="step">1</span> <b>Trouver votre Player ID :</b> Dans le lobby du jeu, cliquez sur votre avatar. Votre ID se trouve juste au-dessus de votre pseudo. Copiez-le.</li>
+            <li><span class="step">2</span> <b>Sélectionner le montant :</b> Choisissez le pack désiré. Assurez-vous d'avoir saisi le bon Player ID.</li>
+            <li><span class="step">3</span> <b>Confirmation :</b> Les monnaies seront créditées directement sur votre compte 5min après validation.</li>
+        </ul>
+    </div>
+    <div class="info-card">
+        <h3>🛡️ Sécurité & Aide</h3>
+        <p><b>Conseils de Sécurité :</b> Votre Player ID est suffisant. Aucun mot de passe requis. Attention aux arnaques proposant des monnaies gratuites sur d'autres sites.</p>
+        <p><b>Q: Puis-je recharger pour un ami ?</b><br>R: Oui, il suffit d'avoir son Player ID.</p>
+        <p><b>Q: Les bonus s'appliquent-ils ?</b><br>R: Non, nos recharges sont des standards, sauf indication contraire explicite.</p>
+        <p style="color:var(--danger); font-weight:800; font-size:0.7rem; margin-top:10px;">⚠️ Vérification Requise : Assurez-vous toujours de fournir le bon ID Joueur. Les erreurs ne peuvent pas être remboursées.</p>
+    </div>
+    <div class="info-card">
+        <div style="display:flex; align-items:center; gap:10px; margin-bottom:15px;">
+            <img src="logo.png" style="width:30px; height:30px; border-radius:50%; border:1px solid var(--accent); object-fit: cover;">
+            <h3 style="margin-bottom:0;">TOP UP MADA</h3>
+        </div>
+        <p>Votre destination premium pour les services de gaming numérique. Nous offrons une expérience fluide, sécurisée et rapide pour tous vos besoins en recharges.</p>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:15px;">
+            <div>
+                <b>Contact</b><br>
+                <small>📍 Antananarivo, Madagascar</small><br>
+                <small>📞 034 67 794 15</small>
+            </div>
+            <div>
+    <b style="display: block; margin-bottom: 8px;">Modes de Paiement</b>
+    <div style="display: flex; flex-direction: column; gap: 6px;">
+        <div style="display: flex; align-items: center; gap: 8px;">
+            <span style="width: 8px; height: 8px; background: var(--orange); border-radius: 50%;"></span>
+            <small style="font-weight: 600;">Orange Money <span style="opacity: 0.6; font-weight: 400;">(disponible)</span></small>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px;">
+            <span style="width: 8px; height: 8px; background: #6aff8d; border-radius: 50%; box-shadow: 0 0 5px #6aff8d;"></span>
+            <small style="font-weight: 600;">Telma Mvola <span style="color: #6aff8d; font-size: 0.6rem;">● DISPONIBLE</span></small>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px;">
+            <span style="width: 8px; height: 8px; background: var(--danger); border-radius: 50%;"></span>
+            <small style="font-weight: 600;">Airtel Money <span style="opacity: 0.6; font-weight: 400;">(disponible)</span></small>
+        </div>
+    </div>
+</div>
+
+</div>
+
+<div id="floating-cart" onclick="openCart()">
+    <span style="font-size:1.8rem;">🛒</span>
+    <div id="cart-count" class="cart-count">0</div>
+</div>
+
+
+<footer style="text-align:center; padding:40px 20px; font-size:0.65rem; opacity:0.6; font-weight:800; letter-spacing:1px; color:var(--text); line-height:1.8;">
+    TOP UP MADA © 2026 • ITADORI GAMING STORE<br>
+    <div style="display:flex; justify-content:center; gap:15px; margin-top:10px; opacity:0.8;">
+        <span>ACCUEIL</span> • <span>RECHARGE DIRECTE</span> • <span>SUIVI</span> • <span>CONTACT</span>
+    </div>
+    <div style="margin-top:10px; font-size:0.55rem; opacity:0.5;">Conditions Générales • Politique de Confidentialité</div>
+</footer>
+
+<script>
+    const firebaseConfig = { apiKey: "AIzaSyAv8hKgEoreyhUTtZAA3aLDU8CjElvTvAI", authDomain: "topupmada-1ecbc.firebaseapp.com", projectId: "topupmada-1ecbc", storageBucket: "topupmada-1ecbc.firebasestorage.app", messagingSenderId: "309731360708", appId: "1:309731360708:web:4123300dec39ad3bf8ae91" };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+
+    let clientID = localStorage.getItem('mada_client_id') || 'id_' + Math.random().toString(36).substr(2, 9);
+    localStorage.setItem('mada_client_id', clientID);
+
+   const games = {
+    ff: {
+        name: "FREE FIRE", img: "ff.jpg",
+        offers: [
+            ["110 💎 (100+10)", 4600, "💎 TOP UP"], ["231 💎 (210+21)", 9300, "💎 TOP UP"], ["341 💎 (310+31)", 14000, "💎 TOP UP"], ["462 💎 (420+42)", 18600, "💎 TOP UP"], ["583 💎 (530+53)", 23300, "💎 TOP UP"], ["693 💎 (630+63)", 28000, "💎 TOP UP"], ["803 💎 (730+73)", 32200, "💎 TOP UP"], ["924 💎 (840+84)", 37500, "💎 TOP UP"], ["1188 💎 (1080+108)", 46500, "💎 TOP UP"], ["1419 💎 (1290+129)", 56100, "💎 TOP UP"], ["1650 💎 (1500+150)", 65600, "💎 TOP UP"], ["2420 💎 (2200+220)", 92900, "💎 TOP UP"], ["3003 💎 (2730+273)", 116100, "💎 TOP UP"], ["4191 💎 (3810+381)", 160200, "💎 TOP UP"], ["5423 💎 (4930+493)", 207600, "💎 TOP UP"], ["6028 💎 (5480+548)", 230600, "💎 TOP UP"], ["10142 💎 (9220+922)", 388100, "💎 TOP UP"],
+            ["Niv 6 ➜ 120 💎", 2800, "💠 LEVEL UP"], ["Niv 10 ➜ 200 💎", 3800, "💠 LEVEL UP"], ["Niv 15 ➜ 200 💎", 3800, "💠 LEVEL UP"], ["Niv 20 ➜ 200 💎", 3800, "💠 LEVEL UP"], ["Niv 25 ➜ 200 💎", 3800, "💠 LEVEL UP"], ["Niv 30 ➜ 350 💎", 5200, "💠 LEVEL UP"],
+            ["Weekly 450 💎", 10500, "📅 ABONNEMENTS"], ["Monthly 2600 💎", 47000, "📅 ABONNEMENTS"]
+        ]
+    },
+    pubg: {
+        name: "PUBG MOBILE", img: "pubg.jpg",
+        offers: [
+            ["10 UC", 1100, "💰 STANDARD UC"], ["60 UC", 4200, "💰 STANDARD UC"], ["180 UC", 12600, "💰 STANDARD UC"], ["240 UC", 16800, "💰 STANDARD UC"], ["325 UC (300+25)", 21000, "💰 STANDARD UC"], ["445 UC (400+45)", 29300, "💰 STANDARD UC"], ["505 UC (460+45)", 33500, "💰 STANDARD UC"], ["660 UC (600+60)", 41900, "💰 STANDARD UC"], ["840 UC (760+80)", 54400, "💰 STANDARD UC"], ["1320 UC (1200+120)", 83700, "💰 STANDARD UC"], ["1800 UC (1650+150)", 104700, "💰 STANDARD UC"], ["3850 UC (3500+350)", 207600, "💰 STANDARD UC"], ["8100 UC (7500+600)", 414800, "💰 STANDARD UC"], ["16200 UC (15000+1200)", 842200, "💰 STANDARD UC"], ["24300 UC (22500+1800)", 1255900, "💰 STANDARD UC"], ["32400 UC (30000+2400)", 1674500, "💰 STANDARD UC"], ["40500 UC (37500+3000)", 2105300, "💰 STANDARD UC"],
+            ["Elite Pass LV1–50", 27100, "🎟️ ELITE PASS"], ["Elite Pass LV1–100", 54600, "🎟️ ELITE PASS"], ["Elite Pass Plus LV1–100", 127700, "🎟️ ELITE PASS"],
+            ["Prime (1 Month)", 4500, "👑 PRIME"], ["Prime (3 Months)", 13500, "👑 PRIME"], ["Prime (6 Months)", 27000, "👑 PRIME"], ["Prime (12 Months)", 53900, "👑 PRIME"],
+            ["Prime Plus (1 Month)", 44900, "👑 PRIME PLUS"], ["Prime Plus (3 Months)", 134700, "👑 PRIME PLUS"], ["Prime Plus (6 Months)", 265200, "👑 PRIME PLUS"], ["Prime Plus (12 Months)", 535500, "👑 PRIME PLUS"],
+            ["First Purchase Pack", 4500, "🎁 PACKS"], ["Weekly Deal Pack 1", 4700, "🎁 PACKS"], ["Weekly Deal Pack 2", 14000, "🎁 PACKS"], ["Weekly Mythic Emblem Value", 17000, "🎁 PACKS"], ["Mythic Emblem Pack", 22700, "🎁 PACKS"], ["Upgradable Firearm Materials", 13600, "🎁 PACKS"]
+        ]
+    },
+    ml: {
+        name: "MOBILE LEGENDS", img: "mlbb.jpg",
+        offers: [
+            ["55💎", 3850, "💎 DIAMONDS"], ["86💎", 6050, "💎 DIAMONDS"], ["165💎", 11350, "💎 DIAMONDS"], ["172💎", 11850, "💎 DIAMONDS"], ["257💎", 17050, "💎 DIAMONDS"], ["275💎", 18300, "💎 DIAMONDS"], ["343💎", 23000, "💎 DIAMONDS"], ["429💎", 28900, "💎 DIAMONDS"], ["514💎", 34150, "💎 DIAMONDS"], ["600💎", 40150, "💎 DIAMONDS"], ["706💎", 46800, "💎 DIAMONDS"], ["1050💎", 70500, "💎 DIAMONDS"], ["1412💎", 93600, "💎 DIAMONDS"], ["2195💎", 141650, "💎 DIAMONDS"],
+            ["Super Value Pass", 3850, "🎫 PASSES"], ["Weekly Pass (HOT)", 7400, "🎫 PASSES"], ["Twilight Pass (MONTHLY)", 39200, "🎫 PASSES"],
+            ["Weekly Elite Pack", 4050, "📦 PACKS ELITE"], ["Monthly Elite Pack", 19550, "📦 PACKS ELITE"]
+        ]
+    },
+    bs: {
+        name: "BLOOD STRIKE", img: "bs.jpg",
+        offers: [
+            ["51 Gold", 1600, "💰 GOLD"], ["105 Gold", 3600, "💰 GOLD"], ["320 Gold", 10700, "💰 GOLD"], ["540 Gold", 17700, "💰 GOLD"], ["1100 Gold", 35300, "💰 GOLD"], ["2260 Gold", 70600, "💰 GOLD"], ["5800 Gold", 177400, "💰 GOLD"],
+            ["Value Season Pass", 3800, "🎟️ PASS & ABONNEMENTS"], ["Level Up Pass", 7700, "🎟️ PASS & ABONNEMENTS"], ["Strike Pass Elite", 15000, "🎟️ PASS & ABONNEMENTS"], ["Strike Pass Premium", 34400, "🎟️ PASS & ABONNEMENTS"],
+            ["Ultra Skin Lucky Chest", 2000, "🎁 OFFRES SPÉCIALES"], ["Bloodstrike Pre-order Item", 3800, "🎁 OFFRES SPÉCIALES"], ["Lucky Bag Week", 3800, "🎁 OFFRES SPÉCIALES"]
+        ]
+    },
+    mc: {
+        name: "MAGIC CHESS: GO GO", img: "mc.webp",
+        offers: [
+            ["5 💎", 500, "💎 PETITS PACKS"], ["11 💎", 800, "💎 PETITS PACKS"], ["22 💎", 1600, "💎 PETITS PACKS"], ["55 💎", 4100, "💎 PETITS PACKS"], ["56 💎", 4000, "💎 PETITS PACKS"],
+            ["86 💎", 6300, "💎 PACKS MOYENS"], ["112 💎", 8000, "💎 PACKS MOYENS"], ["165 💎", 12200, "💎 PACKS MOYENS"], ["172 💎", 12700, "💎 PACKS MOYENS"], ["223 💎", 15900, "💎 PACKS MOYENS"], ["257 💎", 19000, "💎 PACKS MOYENS"], ["275 💎", 20300, "💎 PACKS MOYENS"], ["336 💎", 23900, "💎 PACKS MOYENS"], ["344 💎", 25400, "💎 PACKS MOYENS"],
+            ["516 💎", 38100, "💎 GROS PACKS"], ["570 (Promo) 💎", 39800, "💎 GROS PACKS"], ["565 💎", 40600, "💎 GROS PACKS"], ["706 💎", 50800, "💎 GROS PACKS"], ["1060 💎", 77200, "💎 GROS PACKS"], ["1163 💎", 79700, "💎 GROS PACKS"], ["1346 💎", 95300, "💎 GROS PACKS"], ["1825 💎", 127000, "💎 GROS PACKS"], ["2195 💎", 152300, "💎 GROS PACKS"], ["2398 💎", 159300, "💎 GROS PACKS"], ["3688 💎", 253900, "💎 GROS PACKS"], ["5532 💎", 380800, "💎 GROS PACKS"], ["6042 (Best Value) 💎", 398200, "💎 GROS PACKS"], ["9288 💎", 634700, "💎 GROS PACKS"],
+            ["Weekly Card", 8400, "📅 PASS & PACKS"], ["Battle for Discounts", 4200, "📅 PASS & PACKS"], ["Lukas's Battle Bounty", 4200, "📅 PASS & PACKS"], ["Lancelot's Gift", 4700, "📅 PASS & PACKS"]
+        ]
+    },
+    hok: {
+        name: "HONOR OF KINGS", img: "hok.jpg",
+        offers: [
+            ["16 🪙", 900, "🪙 TOKENS"], ["80 🪙", 4300, "🪙 TOKENS"], ["240 🪙", 13100, "🪙 TOKENS"], ["400 🪙 (Populaire)", 21800, "🪙 TOKENS"], ["560 🪙", 30600, "🪙 TOKENS"], ["830 🪙", 43700, "🪙 TOKENS"], ["1245 🪙", 65500, "🪙 TOKENS"], ["2508 🪙", 131100, "🪙 TOKENS"], ["4180 🪙", 218400, "🪙 TOKENS"], ["8360 🪙 (Best Value)", 436800, "🪙 TOKENS"],
+            ["Weekly Card", 5200, "📅 PASS & OFFRES"], ["Weekly Card Plus", 15200, "📅 PASS & OFFRES"], ["Standard Purchase Rebate", 1500, "📅 PASS & OFFRES"], ["Honor Point Value Pack", 1500, "📅 PASS & OFFRES"], ["Double Token Lucky Bag", 1500, "📅 PASS & OFFRES"], ["Premium Purchase Rebate", 6200, "📅 PASS & OFFRES"]
+        ]
+    },
+    genshin: {
+        name: "GENSHIN IMPACT", img: "genshin.png",
+        offers: [
+            ["Blessing of the Welkin Moon", 17800, "🌙 MONTHLY"],
+            ["60 Genesis Crystals", 3500, "💎 GENESIS CRYSTALS (V1)"], ["120 Genesis Crystals", 7000, "💎 GENESIS CRYSTALS (V1)"], ["180 Genesis Crystals", 10500, "💎 GENESIS CRYSTALS (V1)"], ["240 Genesis Crystals", 13900, "💎 GENESIS CRYSTALS (V1)"], ["300 Genesis Crystals", 17400, "💎 GENESIS CRYSTALS (V1)"], ["330 Genesis Crystals", 17800, "💎 GENESIS CRYSTALS (V1)"], ["360 Genesis Crystals", 20900, "💎 GENESIS CRYSTALS (V1)"], ["390 Genesis Crystals", 21300, "💎 GENESIS CRYSTALS (V1)"], ["450 Genesis Crystals", 24700, "💎 GENESIS CRYSTALS (V1)"], ["510 Genesis Crystals", 28200, "💎 GENESIS CRYSTALS (V1)"], ["570 Genesis Crystals", 31700, "💎 GENESIS CRYSTALS (V1)"], ["600 Genesis Crystals", 34700, "💎 GENESIS CRYSTALS (V1)"], ["660 Genesis Crystals", 35400, "💎 GENESIS CRYSTALS (V1)"], ["720 Genesis Crystals", 38900, "💎 GENESIS CRYSTALS (V1)"], ["780 Genesis Crystals", 42400, "💎 GENESIS CRYSTALS (V1)"], ["840 Genesis Crystals", 45800, "💎 GENESIS CRYSTALS (V1)"], ["900 Genesis Crystals", 49300, "💎 GENESIS CRYSTALS (V1)"], ["990 Genesis Crystals", 53200, "💎 GENESIS CRYSTALS (V1)"], ["1090 Genesis Crystals", 54100, "💎 GENESIS CRYSTALS (V1)"], ["1150 Genesis Crystals", 57600, "💎 GENESIS CRYSTALS (V1)"], ["1210 Genesis Crystals", 61000, "💎 GENESIS CRYSTALS (V1)"], ["1270 Genesis Crystals", 64500, "💎 GENESIS CRYSTALS (V1)"], ["1330 Genesis Crystals", 68000, "💎 GENESIS CRYSTALS (V1)"], ["1420 Genesis Crystals", 71800, "💎 GENESIS CRYSTALS (V1)"], ["1480 Genesis Crystals", 75200, "💎 GENESIS CRYSTALS (V1)"], ["1540 Genesis Crystals", 78700, "💎 GENESIS CRYSTALS (V1)"], ["1600 Genesis Crystals", 82200, "💎 GENESIS CRYSTALS (V1)"], ["1660 Genesis Crystals", 85700, "💎 GENESIS CRYSTALS (V1)"], ["1750 Genesis Crystals", 89500, "💎 GENESIS CRYSTALS (V1)"], ["1810 Genesis Crystals", 93000, "💎 GENESIS CRYSTALS (V1)"], ["1870 Genesis Crystals", 96400, "💎 GENESIS CRYSTALS (V1)"], ["1930 Genesis Crystals", 99900, "💎 GENESIS CRYSTALS (V1)"], ["1990 Genesis Crystals", 103400, "💎 GENESIS CRYSTALS (V1)"], ["2080 Genesis Crystals", 107100, "💎 GENESIS CRYSTALS (V1)"], ["2180 Genesis Crystals", 108200, "💎 GENESIS CRYSTALS (V1)"], ["2240 Genesis Crystals", 113700, "💎 GENESIS CRYSTALS (V1)"], ["2570 Genesis Crystals", 131400, "💎 GENESIS CRYSTALS (V1)"], ["2690 Genesis Crystals", 138400, "💎 GENESIS CRYSTALS (V1)"], ["2900 Genesis Crystals", 149100, "💎 GENESIS CRYSTALS (V1)"], ["3330 Genesis Crystals", 167700, "💎 GENESIS CRYSTALS (V1)"], ["3880 Genesis Crystals", 183800, "💎 GENESIS CRYSTALS (V1)"], ["4210 Genesis Crystals", 201500, "💎 GENESIS CRYSTALS (V1)"], ["4540 Genesis Crystals", 219100, "💎 GENESIS CRYSTALS (V1)"], ["4970 Genesis Crystals", 237800, "💎 GENESIS CRYSTALS (V1)"], ["5300 Genesis Crystals", 255500, "💎 GENESIS CRYSTALS (V1)"], ["5630 Genesis Crystals", 273200, "💎 GENESIS CRYSTALS (V1)"], ["6060 Genesis Crystals", 291900, "💎 GENESIS CRYSTALS (V1)"], ["6120 Genesis Crystals", 297400, "💎 GENESIS CRYSTALS (V1)"], ["6450 Genesis Crystals", 315000, "💎 GENESIS CRYSTALS (V1)"], ["6780 Genesis Crystals", 332800, "💎 GENESIS CRYSTALS (V1)"], ["7210 Genesis Crystals", 351400, "💎 GENESIS CRYSTALS (V1)"], ["8080 Genesis Crystals", 353400, "💎 GENESIS CRYSTALS (V1)"], ["8410 Genesis Crystals", 371100, "💎 GENESIS CRYSTALS (V1)"], ["9170 Genesis Crystals", 407400, "💎 GENESIS CRYSTALS (V1)"], ["10320 Genesis Crystals", 467000, "💎 GENESIS CRYSTALS (V1)"], ["11960 Genesis Crystals", 537100, "💎 GENESIS CRYSTALS (V1)"], ["15680 Genesis Crystals", 725900, "💎 GENESIS CRYSTALS (V1)"], ["16160 Genesis Crystals", 706700, "💎 GENESIS CRYSTALS (V1)"], ["20040 Genesis Crystals", 891400, "💎 GENESIS CRYSTALS (V1)"], ["24240 Genesis Crystals", 1060000, "💎 GENESIS CRYSTALS (V1)"], ["29210 Genesis Crystals", 1297800, "💎 GENESIS CRYSTALS (V1)"], ["32320 Genesis Crystals", 1413400, "💎 GENESIS CRYSTALS (V1)"], ["40400 Genesis Crystals", 1766700, "💎 GENESIS CRYSTALS (V1)"],
+            ["60 Genesis (V2)", 3800, "🔹 CHRONAL NEXUS (V2)"], ["330 Genesis (V2)", 19300, "🔹 CHRONAL NEXUS (V2)"], ["1090 Genesis (V2)", 57100, "🔹 CHRONAL NEXUS (V2)"], ["2240 Genesis (V2)", 114800, "🔹 CHRONAL NEXUS (V2)"], ["3880 Genesis (V2)", 192400, "🔹 CHRONAL NEXUS (V2)"], ["8080 Genesis (V2)", 378100, "🔹 CHRONAL NEXUS (V2)"], ["11960 Genesis (V2)", 570400, "🔹 CHRONAL NEXUS (V2)"], ["16160 Genesis (V2)", 755000, "🔹 CHRONAL NEXUS (V2)"], ["24240 Genesis (V2)", 1134000, "🔹 CHRONAL NEXUS (V2)"], ["32320 Genesis (V2)", 1511900, "🔹 CHRONAL NEXUS (V2)"], ["40400 Genesis (V2)", 1889900, "🔹 CHRONAL NEXUS (V2)"]
+        ]
+    },
+    hsr: {
+        name: "HONKAI: STAR RAIL", img: "hsr.png",
+        offers: [
+            ["Express Supply Pass", 17600, "📅 PASS MENSUEL"],
+            ["60 Oneiric Shards", 3400, "💎 ONEIRIC SHARDS"], ["330 Shards (Populaire)", 17600, "💎 ONEIRIC SHARDS"], ["1090 Oneiric Shards", 54000, "💎 ONEIRIC SHARDS"], ["2240 Oneiric Shards", 107800, "💎 ONEIRIC SHARDS"], ["3880 Oneiric Shards", 178700, "💎 ONEIRIC SHARDS"], ["8080 Shards (Best Value)", 338200, "💎 ONEIRIC SHARDS"]
+        ]
+    },
+    wuwa: {
+        name: "WUTHERING WAVES", img: "wuwa.png",
+        offers: [
+            ["Lunite Subscription", 21400, "📅 PASS MENSUEL"],
+            ["60 Lunites", 4200, "🌙 LUNITES"], ["330 Lunites (Populaire)", 21400, "🌙 LUNITES"], ["1090 Lunites", 64500, "🌙 LUNITES"], ["2240 Lunites", 129000, "🌙 LUNITES"], ["3880 Lunites", 213900, "🌙 LUNITES"], ["8080 Lunites (Best Value)", 420700, "🌙 LUNITES"]
+        ]
+    },
+    ab: {
+        name: "ARENA BREAKOUT", img: "arena.jpg",
+        offers: [
+            ["66 Bonds (60+6)", 4200, "💰 BONDS"], ["335 Bonds (300+35)", 21500, "💰 BONDS"], ["675 Bonds (600+75)", 41900, "💰 BONDS"], ["1690 Bonds", 104600, "💰 BONDS"], ["3400 Bonds", 217100, "💰 BONDS"], ["6820 Bonds", 419100, "💰 BONDS"], ["13640 Bonds", 838000, "💰 BONDS"], ["20460 Bonds", 1257000, "💰 BONDS"],
+            ["Advanced Battle Pass", 16500, "🎟️ PASS"], ["Premium Battle Pass", 47800, "🎟️ PASS"],
+            ["Beginner Select", 3200, "🎁 PACKS"], ["Bulletproof Case (30d)", 9700, "🎁 PACKS"], ["Composition Case (30d)", 29200, "🎁 PACKS"]
+        ]
+    }
+};
+
+
+
+
+
+
+    let cart = []; let total = 0; let currentGameKey = ""; let showingAll = false; let activeCat = "";
+
+    function checkAdminTime() {
+        const hrs = new Date().getHours(); const el = document.getElementById('admin-status');
+        if(hrs >= 8 && hrs < 21) el.innerHTML = `<span style="color:var(--success)">● ADMIN EN LIGNE</span> • 7J/7`;
+        else el.innerHTML = `<span style="color:var(--danger)">● ADMIN HORS LIGNE</span> • Reprise à 08h`;
+    }
+
+    function renderHome(filteredKeys) {
+        const list = document.getElementById('game-list');
+        const keys = filteredKeys || Object.keys(games);
+        const displayKeys = showingAll || filteredKeys ? keys : keys.slice(0, 4);
+        document.getElementById('more-games-container').style.display = (!filteredKeys && keys.length > 4) ? 'block' : 'none';
+        list.innerHTML = displayKeys.map(k => `
+            <div class="game-card" onclick="openShop('${k}')">
+                <img src="${games[k].img}" class="img-large">
+                <div class="game-info"><h3>${games[k].name}</h3></div>
+            </div>`).join('');
+    }
+
+    function filterGames() {
+        const q = document.getElementById('gameSearch').value.toLowerCase();
+        const filtered = Object.keys(games).filter(k => games[k].name.toLowerCase().includes(q));
+        renderHome(q === "" ? null : filtered);
+    }
+
+    function toggleGames() { showingAll = !showingAll; document.getElementById('btn-more').innerText = showingAll ? "VOIR MOINS" : "VOIR TOUS LES JEUX"; renderHome(); }
+
+    function openShop(k) {
+        currentGameKey = k;
+        document.body.style.backgroundImage = `url('${games[k].img}')`;
+        document.getElementById('shop-title').innerText = games[k].name;
+        const cats = [...new Set(games[k].offers.map(o => o[2]))];
+        activeCat = cats[0];
+        document.getElementById('cat-nav').innerHTML = cats.map(c => `<button class="cat-btn ${c === activeCat ? 'active' : ''}" onclick="filterCat('${c}')">${c}</button>`).join('');
+        renderOffers(); navigate('win-shop');
+    }
+
+    function filterCat(c) {
+        activeCat = c;
+        document.querySelectorAll('.cat-btn').forEach(b => b.classList.toggle('active', b.innerText === c));
+        renderOffers();
+    }
+
+    /* --- FONCTION MODIFIÉE POUR LE NOUVEAU DESIGN --- */
+    function renderOffers() {
+        const filtered = games[currentGameKey].offers.filter(o => o[2] === activeCat);
+        const gameImg = games[currentGameKey].img;
+
+        document.getElementById('shop-list').innerHTML = `
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+                ${filtered.map(o => `
+                    <div class="offer-box">
+                        <img src="${gameImg}" class="offer-img">
+                        <div class="offer-body">
+                            <div class="offer-name">${o[0]}</div>
+                            <div class="offer-price">${o[1].toLocaleString()} MGA</div>
+                        </div>
+                        <div class="offer-controls">
+                            <div class="qty-box">
+                                <span style="opacity:0.3">-</span> 1 <span style="opacity:0.3">+</span>
+                            </div>
+                            <button class="btn-add-offer" onclick="addToCart('${o[0]}', ${o[1]}, '${o[2]}')">
+                                AJOUTER
+                            </button>
+                        </div>
+                    </div>
+                `).join('')}
+            </div>`;
+    }
+    /* --- FIN DE LA FONCTION MODIFIÉE --- */
+
+    function addToCart(name, price, cat) {
+        if (cat === "💠 LEVEL UP" && cart.some(i => i.cat === "💠 LEVEL UP")) return notify("⚠️ Déjà ajouté", true);
+        cart.push({name, price, cat}); updateCartUI(); notify("🛒 Ajouté !");
+    }
+
+    function updateCartUI() {
+        const cBtn = document.getElementById('floating-cart');
+        document.getElementById('cart-count').innerText = cart.length;
+        if(cart.length > 0 && (document.getElementById('win-shop').style.display === 'block' || document.getElementById('win-home').style.display === 'block')) {
+            cBtn.style.display = 'flex'; cBtn.classList.add('cart-pulse');
+        } else {
+            cBtn.style.display = 'none'; cBtn.classList.remove('cart-pulse');
+        }
+    }
+
+    function navigate(id) {
+        document.querySelectorAll('.window').forEach(w => { w.classList.remove('win-active'); w.style.display = 'none'; });
+        const n = document.getElementById(id); n.style.display = 'block';
+        if(id === 'win-pay') renderIDFields();
+        setTimeout(() => { n.classList.add('win-active'); updateCartUI(); }, 50);
+        window.scrollTo(0,0);
+    }
+
+    function renderIDFields() {
+    const area = document.getElementById('id-fields-area');
+    
+    // Liste des jeux nécessitant UID + Serveur/Zone
+    const needsZone = ['ml', 'mc', 'genshin', 'hsr', 'wuwa'];
+
+    if(needsZone.includes(currentGameKey)) {
+        let zonePlaceholder = "Ex: 6021"; // Par défaut pour MLBB/Magic Chess
+        
+        if(currentGameKey === 'genshin' || currentGameKey === 'hsr' || currentGameKey === 'wuwa') {
+            zonePlaceholder = "Ex: Europe / Asia";
+        }
+
+        area.innerHTML = `
+            <div style="display: flex; gap: 10px; margin-bottom: 12px;">
+                <div style="flex: 2;">
+                    <label style="color:var(--accent-2); font-size:0.7rem; font-weight:800; margin-left:5px; margin-bottom:5px; display:block;">ID JOUEUR / UID</label>
+                    <input type="text" id="pID" placeholder="Entrez l'UID">
+                </div>
+                <div style="flex: 1;">
+                    <label style="color:var(--accent-2); font-size:0.7rem; font-weight:800; margin-left:5px; margin-bottom:5px; display:block;">SERVEUR / ZONE</label>
+                    <input type="text" id="pZone" placeholder="${zonePlaceholder}">
+                </div>
+            </div>`;
+    } else {
+        // Pour Free Fire, PUBG, etc.
+        area.innerHTML = `
+            <label style="color:var(--accent-2); font-size:0.7rem; font-weight:800; margin-left:5px; margin-bottom:5px; display:block;">ID JOUEUR / UID</label>
+            <input type="text" id="pID" placeholder="ID ${games[currentGameKey].name}">`;
+    }
+}
+
+
+    function openCart() {
+        total = 0;
+        document.getElementById('cart-items').innerHTML = cart.map((i, idx) => {
+            total += i.price;
+            return `<div style="background:var(--card); padding:18px; border-radius:16px; margin-bottom:12px; border:1px solid var(--border); display:flex; justify-content:space-between; align-items:center;">
+                <div><b style="color:var(--text); font-size:0.9rem;">${i.name}</b><br><small style="color:var(--accent); font-weight:800;">${i.price.toLocaleString()} Ar</small></div>
+                <span onclick="removeFromCart(${idx})" style="color:var(--danger); cursor:pointer; font-weight:800; padding:10px;">✕</span>
+            </div>`;
+        }).join('');
+        document.getElementById('cart-total').innerText = total.toLocaleString() + " Ar";
+        navigate('win-cart');
+    }
+
+    function removeFromCart(idx) { cart.splice(idx, 1); cart.length === 0 ? resetToHome() : openCart(); }
+
+    function checkAndPay(op) {
+        const uid = document.getElementById('pID').value.trim();
+        const pseudo = document.getElementById('pUser').value.trim();
+        const phone = document.getElementById('pPhone').value.trim().replace(/\s/g, "");
+
+        if(!uid || !pseudo || !phone) return notify("❌ Champs vides", true);
+        if(!/^(032|033|034|037|038)\d{7}$/.test(phone)) return notify("❌ Numéro invalide", true);
+
+        let num = op === 'Orange' ? '0376534718' : (op === 'Mvola' ? '0346779415' : '0338006872');
+        let ussd = op === 'Orange' ? `tel:%23144*1*1*${num}*${num}*${total}*1%23` : (op === 'Mvola' ? `tel:*111*1*2*1*${num}*${total}*1*0%23` : `tel:*436*2*1*${num}*${total}%23`);
+        
+        document.getElementById('pay-num').innerText = num;
+        document.getElementById('guide-content').innerHTML = `Transférez <b>${total.toLocaleString()} Ar</b> vers le numéro ci-dessous (${op}).`;
+        document.getElementById('ussd-btn').onclick = () => window.location.href = ussd;
+        navigate('win-confirm');
+    }
+
+    async function sendOrder() {
+        const ref = document.getElementById('pay-ref').value.trim();
+        if(ref.length < 6) return notify("⚠️ Réf. SMS trop courte", true);
+        document.getElementById('btn-final-send').style.display = 'none';
+        document.getElementById('sending-zone').style.display = 'block';
+
+        const orderID = 'TUM-' + Math.floor(1000 + Math.random() * 9000);
+        await db.collection("orders").add({
+            orderID, clientID, game: games[currentGameKey].name, items: cart.map(i => i.name).join(', '),
+            total: total + " Ar", uid: document.getElementById('pID').value + (document.getElementById('pZone')?.value ? " ("+document.getElementById('pZone').value+")" : ""),
+            pseudo: document.getElementById('pUser').value, phone: document.getElementById('pPhone').value, refSMS: ref, status: 'EN COURS', date: new Date().toLocaleString(), timestamp: firebase.firestore.FieldValue.serverTimestamp()
+        });
+        document.getElementById('order-ref-display').innerText = `ID COMMANDE : ${orderID}`;
+        navigate('win-success');
+    }
+
+    async function showHistory() {
+        const content = document.getElementById('hist-content');
+        content.innerHTML = `<p style="text-align:center; opacity:0.5; padding:20px;">Chargement de vos commandes...</p>`; 
+        navigate('win-history');
+        
+        try {
+            const snap = await db.collection("orders")
+                .where("clientID", "==", clientID)
+                .get();
+
+            if (snap.empty) {
+                content.innerHTML = `<div style="text-align:center; padding:40px; opacity:0.5;">🕒 Aucun historique disponible.</div>`;
+                return;
+            }
+
+            const docs = snap.docs.sort((a, b) => b.data().timestamp - a.data().timestamp);
+
+            content.innerHTML = docs.map(doc => {
+                const i = doc.data();
+                const stClass = i.status === 'TERMINÉ' ? 'st-termine' : (i.status === 'REJETÉ' ? 'st-rejete' : 'st-en-cours');
+                
+                return `
+                <div style="background:var(--card); padding:18px; border-radius:20px; margin-bottom:15px; border:1px solid var(--border);">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+                        <span style="font-size:0.7rem; font-family:monospace; color:var(--accent); font-weight:800;">#${i.orderID || 'COMMANDE'}</span>
+                        <span class="status-badge ${stClass}">${i.status}</span>
+                    </div>
+                    
+                    <div style="margin-bottom:12px;">
+                        <b style="font-size:1rem; display:block;">${i.game}</b>
+                        <span style="font-size:0.8rem; color:var(--text-muted);">${i.items}</span>
+                    </div>
+
+                    <div style="background:var(--glass); border-radius:12px; padding:12px; display:grid; grid-template-columns: 1fr 1fr; gap:8px; font-size:0.75rem;">
+                        <div><span style="opacity:0.6;">Joueur:</span><br><b>${i.pseudo}</b></div>
+                        <div><span style="opacity:0.6;">ID/Zone:</span><br><b>${i.uid}</b></div>
+                        <div><span style="opacity:0.6;">Réf SMS:</span><br><b style="color:var(--orange);">${i.refSMS}</b></div>
+                        <div style="text-align:right;"><span style="opacity:0.6;">Prix:</span><br><b style="color:var(--success); font-size:0.9rem;">${i.total}</b></div>
+                    </div>
+                    
+                    <div style="margin-top:10px; font-size:0.6rem; opacity:0.4; text-align:right;">
+                        Fait le ${i.date}
+                    </div>
+                </div>`;
+            }).join('');
+        } catch (e) {
+            content.innerHTML = `<p style="text-align:center; color:var(--danger);">Erreur lors de la récupération.</p>`;
+        }
+    }
+
+    async function clearHistory() { 
+        if(confirm("Voulez-vous vraiment effacer votre historique local ?")) { 
+            const snap = await db.collection("orders").where("clientID", "==", clientID).get(); 
+            const b = db.batch(); 
+            snap.docs.forEach(d => b.delete(d.ref)); 
+            await b.commit(); 
+            showHistory(); 
+        } 
+    }
+
+    function resetToHome() { 
+        cart = []; 
+        updateCartUI(); 
+        document.body.style.backgroundImage = "url('plan.jpg')"; 
+        navigate('win-home'); 
+    }
+
+    function toggleTheme() { 
+        const h = document.documentElement; 
+        const newTheme = h.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+        h.setAttribute('data-theme', newTheme); 
+        document.getElementById('theme-icon').innerText = newTheme === 'dark' ? '🌙' : '☀️';
+    }
+
+    function notify(m, e) { 
+        const t = document.getElementById('toast'); 
+        t.innerText = m; 
+        t.style.borderColor = e ? 'var(--danger)' : 'var(--accent)'; 
+        t.classList.add('show'); 
+        setTimeout(() => t.classList.remove('show'), 3000); 
+    }
+    
+    window.onload = () => { 
+        renderHome(); 
+        checkAdminTime();
+        db.collection("orders").where("clientID", "==", clientID).where("status", "==", "EN COURS")
+          .onSnapshot(snap => { 
+              document.getElementById('notif-dot').style.display = snap.empty ? 'none' : 'block'; 
+          });
+    };
+</script>
+</body>
+</html>
